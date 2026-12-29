@@ -1,31 +1,115 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="Godzilla's Icy Fart">
-<meta name="keywords" content="Godzilla, fart, sound, fun, prank">
-<link rel="canonical" href="https://your-website.com">
-<meta name="format-detection" content="telephone=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> 
-  <title>Godzilla's Icy Fart</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Таро Бот</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; }
+        #question-input { width: 80%; padding: 10px; margin-bottom: 10px; }
+        .card-container { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .card-sprite { width: 80px; height: 140px; border: 1px solid #ccc; background-color: #eee; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        #explanation { margin-top: 20px; text-align: left; white-space: pre-wrap; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+    </style>
 </head>
 <body>
-  <img src="GodzillasIcyFartRes/godzilla1.png" alt="Godzilla" id="godzilla-image">
+    <h1>Ваш Таро Расклад</h1>
 
-  <div class="buttons">
-    <button class="red-button" onclick="playFart()" style="left: 20%; top: 60%;">
-      <img src="GodzillasIcyFartRes/godzillab0.png" alt="Red phone">
-    </button>
-    <button class="green-button" onclick="callGodzilla()" style="left: 65%; top: 55%;">
-      <img src="GodzillasIcyFartRes/godzillab1.png" alt="Green phone">
-    </button>
-  </div>
+    <div id="input-section">
+        <textarea id="question-input" placeholder="Введите ваш вопрос..."></textarea><br>
+        <button id="draw-cards-btn">Вытянуть карты</button>
+    </div>
 
-  <script src="script.js"></script>
+    <div id="output-section" style="display: none;">
+        <div class="card-container" id="cards-display">
+            <!-- Сюда будут вставляться спрайты карт -->
+        </div>
+        <div id="explanation">
+            <!-- Сюда будет вставляться объяснение от GigaChat -->
+        </div>
+        <button id="repeat-btn">Повторить</button>
+    </div>
+
+    <script src="https://telegram.web.app/js/telegram-web-app.js"></script>
+    <script>
+        let tg = window.Telegram.WebApp;
+        tg.ready(); // Говорим Telegram, что приложение готово
+
+        const drawCardsBtn = document.getElementById('draw-cards-btn');
+        const repeatBtn = document.getElementById('repeat-btn');
+        const questionInput = document.getElementById('question-input');
+        const inputSection = document.getElementById('input-section');
+        const outputSection = document.getElementById('output-section');
+        const cardsDisplay = document.getElementById('cards-display');
+        const explanationDiv = document.getElementById('explanation');
+
+        // Предполагаем, что у вас есть массив спрайтов карт, где индекс соответствует индексу карты
+        // Например: const cardSprites = {1: 'url/to/card1.png', 2: 'url/to/card2.png', ...};
+        // Для простоты примера, будем использовать текстовые заглушки.
+        // Вам нужно будет реализовать загрузку реальных спрайтов.
+        const getCardSpriteHtml = (cardIndex) => {
+            // В реальном приложении здесь будет <img src="" alt="Card ${cardIndex}">
+            return `<div class="card-sprite">#${cardIndex}</div>`;
+        };
+
+        const showInputSection = () => {
+            inputSection.style.display = 'block';
+            outputSection.style.display = 'none';
+            questionInput.value = ''; // Очищаем поле вопроса
+            cardsDisplay.innerHTML = ''; // Очищаем отображение карт
+            explanationDiv.innerHTML = ''; // Очищаем объяснение
+        };
+
+        const showOutputSection = (cardIndices, explanation) => {
+            inputSection.style.display = 'none';
+            outputSection.style.display = 'block';
+
+            cardsDisplay.innerHTML = ''; // Очищаем перед добавлением новых
+            cardIndices.forEach(index => {
+                cardsDisplay.innerHTML += getCardSpriteHtml(index);
+            });
+            explanationDiv.innerText = explanation;
+        };
+
+        drawCardsBtn.addEventListener('click', async () => {
+            const question = questionInput.value.trim();
+            if (!question) {
+                tg.showAlert('Пожалуйста, введите ваш вопрос.');
+                return;
+            }
+
+            // Отправляем запрос на бэкенд
+            try {
+                // Замените '/tarot' на актуальный URL вашего бэкенд-эндпоинта
+                // В реальном приложении, скорее всего, ваш бэкенд будет доступен по HTTPS.
+                const response = await fetch('http://127.0.0.1:5000/tarot', { // <-- ЗАМЕНИТЕ НА URL ВАШЕГО БЭКЕНДА
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ question: question })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    tg.showAlert(`Ошибка: ${errorData.error || 'Неизвестная ошибка сервера.'}`);
+                    return;
+                }
+
+                const data = await response.json();
+                showOutputSection(data.card_indices, data.explanation);
+
+            } catch (error) {
+                console.error('Ошибка при запросе к бэкенду:', error);
+                tg.showAlert('Не удалось связаться с сервером. Пожалуйста, попробуйте позже.');
+            }
+        });
+
+        repeatBtn.addEventListener('click', showInputSection);
+
+        // При загрузке показываем начальное состояние
+        showInputSection();
+    </script>
 </body>
 </html>
